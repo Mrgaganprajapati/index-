@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Shri Ram Diagnostic Centre</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-blue-700 to-blue-500 text-white p-6 text-center text-3xl font-extrabold shadow-lg tracking-wide">
+    🏥 Shri Ram Diagnostic Centre
+  </header>
+
+  <!-- Navigation -->
+  <nav class="flex justify-center gap-6 p-4 bg-white shadow-md sticky top-0 z-50">
+    <button onclick="showSection('formSection')" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 transition rounded-xl text-white font-semibold shadow">Book Appointment</button>
+    <button onclick="showSection('statusSection')" class="px-5 py-2 bg-green-600 hover:bg-green-700 transition rounded-xl text-white font-semibold shadow">Check Status</button>
+    <button onclick="showSection('adminLoginSection')" class="px-5 py-2 bg-red-600 hover:bg-red-700 transition rounded-xl text-white font-semibold shadow">Admin Login</button>
+  </nav>
+
+  <!-- Appointment Form -->
+  <section id="formSection" class="p-6">
+    <div class="max-w-xl mx-auto bg-white shadow-lg rounded-2xl p-6">
+      <h2 class="text-2xl font-bold mb-4 text-blue-700">📋 Book Your Appointment</h2>
+      <form id="appointmentForm" class="space-y-4">
+        <input type="text" id="name" placeholder="Full Name" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400">
+        <input type="text" id="phone" placeholder="Phone Number" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400">
+        <select id="service" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400" onchange="toggleTests()">
+          <option value="">-- Select Service --</option>
+          <option value="X-Ray">X-Ray</option>
+          <option value="Ultrasound">Ultrasound</option>
+        </select>
+        <div id="ultrasoundTests" class="hidden">
+          <label class="block font-semibold text-gray-700">Choose Test:</label>
+          <select id="ultraTest" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400">
+            <option value="Whole Abdomen">Whole Abdomen</option>
+            <option value="Color Doppler">Color Doppler</option>
+            <option value="Fetal Doppler">Fetal Doppler</option>
+            <option value="Fibroscan">Fibroscan</option>
+            <option value="NTNB Scan">NTNB Scan</option>
+            <option value="Growth Scan">Growth Scan</option>
+            <option value="USG Neck">USG Neck</option>
+            <option value="Other Procedures">Other Procedures</option>
+          </select>
+        </div>
+        <input type="date" id="date" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400">
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 transition rounded-xl text-white font-semibold py-3 shadow-lg">Submit</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Status Check -->
+  <section id="statusSection" class="hidden p-6">
+    <div class="max-w-xl mx-auto bg-white shadow-lg rounded-2xl p-6">
+      <h2 class="text-2xl font-bold mb-4 text-green-700">🔍 Check Appointment Status</h2>
+      <input type="text" id="statusNumber" placeholder="Enter Appointment Number" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-400 mb-4">
+      <button onclick="checkStatus()" class="w-full bg-green-600 hover:bg-green-700 transition rounded-xl text-white font-semibold py-3 shadow-lg">Check Status</button>
+      <div id="statusResult" class="mt-5 hidden"></div>
+    </div>
+  </section>
+
+  <!-- Admin Login -->
+  <section id="adminLoginSection" class="hidden p-6">
+    <div class="max-w-md mx-auto bg-white shadow-lg rounded-2xl p-6 text-center">
+      <h2 class="text-2xl font-bold mb-4 text-red-700">🔑 Admin Login</h2>
+      <input type="password" id="adminPass" placeholder="Enter Password" class="p-3 border rounded-lg w-full mb-4 focus:ring-2 focus:ring-red-400">
+      <button onclick="adminLogin()" class="px-6 py-2 bg-red-600 hover:bg-red-700 transition rounded-xl text-white font-semibold shadow">Login</button>
+    </div>
+  </section>
+
+  <!-- Admin Panel -->
+  <section id="adminPanel" class="hidden p-6">
+    <h2 class="text-3xl font-bold text-gray-700 mb-6 text-center">📊 Admin Panel</h2>
+    <div class="overflow-x-auto bg-white shadow-lg rounded-2xl">
+      <table class="w-full border-collapse">
+        <thead class="bg-gradient-to-r from-blue-600 to-blue-500 text-white">
+          <tr>
+            <th class="p-3">Appt No</th>
+            <th class="p-3">Name</th>
+            <th class="p-3">Phone</th>
+            <th class="p-3">Service</th>
+            <th class="p-3">Date</th>
+            <th class="p-3">Status</th>
+            <th class="p-3">Time</th>
+            <th class="p-3">Action</th>
+          </tr>
+        </thead>
+        <tbody id="appointmentsList"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    // Section Control
+    function showSection(id) {
+      document.querySelectorAll("section").forEach(s => s.classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    // LocalStorage helpers
+    function getAppointments() {
+      return JSON.parse(localStorage.getItem("appointments") || "{}");
+    }
+    function saveAppointments(data) {
+      localStorage.setItem("appointments", JSON.stringify(data));
+    }
+    function generateApptNo() {
+      return "APT" + Math.floor(1000 + Math.random() * 9000);
+    }
+    function formatTime(time) {
+      if (!time) return "";
+      let [h, m] = time.split(":");
+      h = parseInt(h);
+      let ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return `${h}:${m} ${ampm}`;
+    }
+
+    // Form Submit
+    document.getElementById("appointmentForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      let apptNo = generateApptNo();
+      let service = document.getElementById("service").value;
+      if (service === "Ultrasound") {
+        service += " - " + document.getElementById("ultraTest").value;
+      }
+      let newAppt = {
+        appointmentNo: apptNo,
+        name: document.getElementById("name").value,
+        phone: document.getElementById("phone").value,
+        service,
+        date: document.getElementById("date").value,
+        status: "Pending",
+        time: ""
+      };
+      let all = getAppointments();
+      all[apptNo] = newAppt;
+      saveAppointments(all);
+      Swal.fire("✅ Success!", "Your Appointment No is: " + apptNo, "success");
+      this.reset();
+      document.getElementById("ultrasoundTests").classList.add("hidden");
+    });
+
+    // Toggle Ultrasound Tests
+    function toggleTests() {
+      let val = document.getElementById("service").value;
+      document.getElementById("ultrasoundTests").classList.toggle("hidden", val !== "Ultrasound");
+    }
+
+    // Status Check
+    function checkStatus() {
+      let id = document.getElementById("statusNumber").value.trim();
+      let all = getAppointments();
+      let res = document.getElementById("statusResult");
+      if (all[id]) {
+        let appt = all[id];
+        res.innerHTML = `
+          <div class="p-4 bg-gray-50 border rounded-lg shadow">
+            <p><b>📋 Appointment No:</b> ${appt.appointmentNo}</p>
+            <p><b>👤 Name:</b> ${appt.name}</p>
+            <p><b>🧪 Service:</b> ${appt.service}</p>
+            <p><b>📅 Date:</b> ${appt.date}</p>
+            <p><b>📌 Status:</b> <span class="font-semibold ${appt.status=='Approved'?'text-green-600':appt.status=='Rejected'?'text-red-600':'text-yellow-600'}">${appt.status}</span></p>
+            <p><b>⏰ Time:</b> ${formatTime(appt.time)}</p>
+          </div>
+        `;
+        res.classList.remove("hidden");
+      } else {
+        Swal.fire("❌ Not Found", "No appointment found with this number", "error");
+      }
+    }
+
+    // Admin Login
+    function adminLogin() {
+      let pass = document.getElementById("adminPass").value;
+      if (pass === "admin123") {
+        showSection("adminPanel");
+        loadAppointments();
+      } else {
+        Swal.fire("Error", "Wrong Password", "error");
+      }
+    }
+
+    // Load Appointments
+    function loadAppointments() {
+      let all = getAppointments();
+      let container = document.getElementById("appointmentsList");
+      container.innerHTML = "";
+      for (let key in all) {
+        let appt = all[key];
+        container.innerHTML += `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="p-2 font-bold text-blue-700">${appt.appointmentNo}</td>
+            <td class="p-2">${appt.name}</td>
+            <td class="p-2">${appt.phone}</td>
+            <td class="p-2">${appt.service}</td>
+            <td class="p-2">${appt.date}</td>
+            <td class="p-2">
+              <span class="px-2 py-1 rounded text-white ${appt.status=='Pending'?'bg-yellow-500':appt.status=='Approved'?'bg-green-600':'bg-red-600'}">${appt.status}</span>
+            </td>
+            <td class="p-2">${formatTime(appt.time)}</td>
+            <td class="p-2 flex gap-2 flex-wrap">
+              <input type="time" id="time_${appt.appointmentNo}" class="border p-1 rounded">
+              <button onclick="approve('${appt.appointmentNo}')" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded shadow">Approve</button>
+              <button onclick="reject('${appt.appointmentNo}')" class="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded shadow">Reject</button>
+              <button onclick="deleteAppointment('${appt.appointmentNo}')" class="bg-red-700 hover:bg-red-800 text-white px-3 py-1 rounded shadow">Delete</button>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // Approve
+    function approve(id) {
+      let all = getAppointments();
+      let time = document.getElementById("time_"+id).value;
+      if (!time) {
+        Swal.fire("Error", "Please select a time!", "error");
+        return;
+      }
+      all[id].status = "Approved";
+      all[id].time = time;
+      saveAppointments(all);
+      loadAppointments();
+      Swal.fire("✅ Success", "Appointment Approved!", "success");
+    }
+
+    // Reject
+    function reject(id) {
+      let all = getAppointments();
+      all[id].status = "Rejected";
+      all[id].time = "";
+      saveAppointments(all);
+      loadAppointments();
+      Swal.fire("⚠️ Done", "Appointment Rejected!", "info");
+    }
+
+    // Delete
+    function deleteAppointment(id) {
+      Swal.fire({
+        title: "Are you sure?",
+        text: "This appointment will be permanently deleted!",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#d33",
+        cancelButtonColor: "#3085d6",
+        confirmButtonText: "Yes, delete it!"
+      }).then((result) => {
+        if (result.isConfirmed) {
+          let all = getAppointments();
+          delete all[id];
+          saveAppointments(all);
+          loadAppointments();
+          Swal.fire("Deleted!", "The appointment has been removed.", "success");
+        }
+      });
+    }
+  </script>
+</body>
+</html>
